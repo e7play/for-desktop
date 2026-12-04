@@ -12,11 +12,12 @@ import path from "node:path";
 
 // import { globSync } from "node:fs";
 
+// e7: fork of Stoat for Desktop (AGPL-3.0) — see docs/interactions-design.md
 const STRINGS = {
-  author: "Revolt Platforms LTD",
-  name: "Stoat",
-  execName: "stoat-desktop",
-  description: "Open source user-first chat platform.",
+  author: "e7",
+  name: "e7",
+  execName: "e7",
+  description: "e7 游戏社区桌面端",
 };
 
 const ASSET_DIR = "assets/desktop";
@@ -29,18 +30,18 @@ const makers: ForgeConfig["makers"] = [
     name: STRINGS.name,
     authors: STRINGS.author,
     // todo: hoist this
-    iconUrl: `https://stoat.chat/app/assets/icon-DUSNE-Pb.ico`,
+    iconUrl: `${(process.env.E7_WEB_URL ?? "http://localhost:18080").replace(/\/$/, "")}/assets/web/icon.ico`,
     // todo: loadingGif
     setupIcon: `${ASSET_DIR}/icon.ico`,
     description: STRINGS.description,
     exe: `${STRINGS.execName}.exe`,
     setupExe: `${STRINGS.execName}-setup.exe`,
-    copyright: "Copyright (C) 2025 Revolt Platforms LTD",
+    copyright: "Copyright (C) 2026 e7 (Powered by Stoat)",
   }),
   new MakerZIP({}),
   new MakerFlatpak({
     options: {
-      id: "chat.stoat.StoatDesktop",
+      id: "cn.e7.desktop",
       description: STRINGS.description,
       productName: STRINGS.name,
       productDescription: STRINGS.description,
@@ -55,7 +56,7 @@ const makers: ForgeConfig["makers"] = [
       } as unknown,
       categories: ["Network"],
       // open stoat:// links
-      mimeType: ["x-scheme-handler/stoat"],
+      mimeType: ["x-scheme-handler/e7"],
       modules: [
         // use the latest zypak -- Electron sandboxing for Flatpak
         {
@@ -106,7 +107,7 @@ const config: ForgeConfig = {
     name: STRINGS.name,
     executableName: STRINGS.execName,
     // open stoat:// links (on mac)
-    protocols: [{ name: STRINGS.name, schemes: ["stoat"] }],
+    protocols: [{ name: STRINGS.name, schemes: ["e7"] }],
     icon:
       process.platform === "darwin"
         ? `${ASSET_DIR}/icon.icon`

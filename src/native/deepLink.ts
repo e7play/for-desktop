@@ -7,7 +7,7 @@ import { createMainWindow, mainWindow } from "./window";
 /**
  * Link scheme (stoat://)
  */
-export const PROTOCOL = "stoat";
+export const PROTOCOL = "e7";
 
 /**
  * In-app path for a `stoat://` link.
