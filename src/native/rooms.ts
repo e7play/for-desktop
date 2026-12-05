@@ -165,6 +165,23 @@ async function ensureRuntime() {
   return state;
 }
 
+/** Is the virtual IP assigned on an interface? (Linux: ip addr; Windows: ipconfig) */
+async function addressAssigned(ip: string): Promise<boolean> {
+  const exec = (cmd: string, args: string[]) =>
+    new Promise<string>((resolve, reject) =>
+      execFile(cmd, args, (err, stdout) => (err ? reject(err) : resolve(stdout))),
+    );
+  try {
+    const out =
+      osPlatform() === "win32"
+        ? await exec("ipconfig", [])
+        : await exec("ip", ["-4", "-o", "addr", "show"]);
+    return out.split("\n").some((l) => l.includes(`${ip}/`) && !l.includes("127.0.0.1"));
+  } catch {
+    return false;
+  }
+}
+
 /** Linux: find the interface that owns our virtual IP; if routes outside the room's /24 go through it, kill the tunnel. */
 async function routeGuard(room: string, ipv4: string | undefined) {
   if (osPlatform() !== "linux" || !ipv4) return;
@@ -223,10 +240,23 @@ export async function join(bundle: JoinBundle) {
   });
   push({ state: "connecting", room, version: state.version, virtualIp });
   const self = proc;
-  setTimeout(() => {
-    if (state.proc === self) push({ state: "online", room, version: state.version, virtualIp });
-    void routeGuard(room, et.ipv4);
-  }, 6000);
+  // Online = the virtual address is actually assigned on a tunnel interface (checked for 45s).
+  const online = async () => {
+    for (let i = 0; i < 15; i++) {
+      await new Promise((res) => setTimeout(res, 3000));
+      if (state.proc !== self) return;
+      if (await addressAssigned(virtualIp!)) {
+        push({ state: "online", room, version: state.version, virtualIp });
+        void routeGuard(room, et.ipv4);
+        return;
+      }
+    }
+    if (state.proc === self) {
+      const tail = state.log.slice(-3).join(" | ").slice(-200);
+      push({ state: "error", room, version: state.version, virtualIp, detail: `45 秒内虚拟网卡没有拿到 ${virtualIp}：${tail}` });
+    }
+  };
+  void online();
   if (guardTimer) clearInterval(guardTimer);
   guardTimer = setInterval(() => void routeGuard(room, et.ipv4), 30_000);
   guardTimer.unref();
