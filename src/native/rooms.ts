@@ -214,6 +214,65 @@ async function routeGuard(room: string, ipv4: string | undefined) {
   }
 }
 
+async function tail(file: string, lines = 3): Promise<string> {
+  try {
+    const text = await fs.readFile(file, "utf8");
+    return text.trim().split("\n").slice(-lines).join(" | ").slice(-300);
+  } catch {
+    return "";
+  }
+}
+
+/** Windows: easytier-core needs an elevated process for the wintun adapter. Launch it through an
+ *  elevated PowerShell wrapper (UAC prompt once per join) that redirects output to a log file and
+ *  stops the core when a stop-file appears (so leave() works without elevation). */
+async function spawnElevatedWindows(room: string, core: string, args: string[], roomLog: string) {
+  const stopFile = roomLog + ".stop";
+  const doneFile = roomLog + ".done";
+  await fs.rm(stopFile, { force: true });
+  await fs.rm(doneFile, { force: true });
+  const q = (v: string) => v.replace(/'/g, "''");
+  const script = [
+    `$ErrorActionPreference = 'Continue'`,
+    `$p = Start-Process -FilePath '${q(core)}' -ArgumentList @(${args.map((a) => `'${q(a)}'`).join(",")}) -PassThru -WindowStyle Hidden -RedirectStandardOutput '${q(roomLog)}' -RedirectStandardError '${q(roomLog)}.err'`,
+    `while (-not (Test-Path '${q(stopFile)}') -and -not $p.HasExited) { Start-Sleep -Milliseconds 500 }`,
+    `if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit() }`,
+    `Set-Content -Path '${q(doneFile)}' -Value $p.ExitCode`,
+  ].join("; ");
+  const scriptFile = pathJoin(runtimeRoot(), `easytier-room-${room}.ps1`);
+  await fs.writeFile(scriptFile, "\uFEFF" + script, "utf8");
+  const psArgs = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptFile];
+  const launcher = spawn(
+    "powershell",
+    ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", `Start-Process powershell -Verb RunAs -WindowStyle Hidden -ArgumentList @(${psArgs.map((a) => `'${q(a)}'`).join(",")})`],
+    { stdio: ["ignore", "pipe", "pipe"] },
+  );
+  let launchErr = "";
+  launcher.stderr?.on("data", (d) => (launchErr += d.toString()));
+  const launched = await new Promise<boolean>((resolve) => {
+    launcher.on("exit", (code) => resolve(code === 0 && !/error|denied|cancel/i.test(launchErr)));
+    launcher.on("error", () => resolve(false));
+  });
+  if (!launched) {
+    throw new Error(`无法以管理员身份启动 easytier-core（UAC 被取消或被拒绝）${launchErr ? "：" + launchErr.trim().slice(0, 160) : ""}`);
+  }
+  // Wait for the wrapper to report the core's exit (or for us to go online first).
+  void (async () => {
+    for (let i = 0; i < 7200; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      if (state.room !== room) return;
+      const done = await fs.readFile(doneFile, "utf8").then((t) => t.trim()).catch(() => undefined);
+      if (done !== undefined) {
+        const tailOut = (await tail(roomLog, 2)) + " " + (await tail(roomLog + ".err", 2));
+        if (status.state !== "error") {
+          push({ state: "offline", room, version: state.version, detail: `easytier-core 已退出（code ${done}）${tailOut ? "：" + tailOut : ""}` });
+        }
+        return;
+      }
+    }
+  })();
+}
+
 export async function join(bundle: JoinBundle) {
   await leave();
   if (bundle.provider !== "easytier" || !bundle.easytier) throw new Error(`暂不支持的组网后端：${bundle.provider}`);
@@ -224,25 +283,56 @@ export async function join(bundle: JoinBundle) {
   const args = ["--network-name", et.network_name, "--network-secret", et.network_secret, "--hostname", et.hostname];
   if (et.ipv4) args.push("--ipv4", et.ipv4);
   for (const p of et.peers ?? []) args.push("--peers", p);
+  const virtualIp = et.ipv4?.split("/")[0];
   log("spawn " + state.core + " " + args.map((a) => (a === et.network_secret ? "***" : a)).join(" "));
+  if (osPlatform() === "win32") {
+    state.room = room;
+    const roomLog = pathJoin(runtimeRoot(), `easytier-${room}.log`);
+    push({ state: "connecting", room, version: state.version, virtualIp, detail: "以管理员身份启动（请确认 UAC 提示）" });
+    try {
+      await spawnElevatedWindows(room, state.core!, args, roomLog);
+    } catch (e) {
+      state.room = undefined;
+      push({ state: "error", room, detail: String(e).slice(0, 300) });
+      return getStatus();
+    }
+    push({ state: "connecting", room, version: state.version, virtualIp });
+    const self = room;
+    const online = async () => {
+      for (let i = 0; i < 15; i++) {
+        await new Promise((res) => setTimeout(res, 3000));
+        if (state.room !== self || status.state === "offline" || status.state === "error") return;
+        if (await addressAssigned(virtualIp!)) {
+          push({ state: "online", room: self, version: state.version, virtualIp });
+          return;
+        }
+      }
+      if (state.room === self && status.state !== "offline" && status.state !== "error") {
+        const tailOut = (await tail(roomLog, 2)) + " " + (await tail(roomLog + ".err", 2));
+        push({ state: "error", room: self, version: state.version, virtualIp, detail: `45 秒内虚拟网卡没有拿到 ${virtualIp}${tailOut ? "：" + tailOut : ""}` });
+      }
+    };
+    void online();
+    return getStatus();
+  }
   const proc = spawn(state.core!, args, { stdio: ["ignore", "pipe", "pipe"] });
   state.proc = proc;
   state.room = room;
-  const virtualIp = et.ipv4?.split("/")[0];
   proc.stdout?.on("data", (d) => log(d.toString().trimEnd()));
   proc.stderr?.on("data", (d) => log(d.toString().trimEnd()));
+  let stderrTail = "";
+  proc.stderr?.on("data", (d) => (stderrTail = (stderrTail + d.toString()).slice(-600)));
   proc.on("exit", (code, signal) => {
     log(`exit code=${code} signal=${signal}`);
     if (state.proc === proc) {
       state.proc = undefined;
       if (status.state !== "error") {
-        push({ state: "offline", room, version: state.version, virtualIp, detail: `easytier-core 已退出（code ${code}）` });
+        push({ state: "offline", room, version: state.version, virtualIp, detail: `easytier-core 已退出（code ${code}）${stderrTail.trim() ? "：" + stderrTail.trim().split("\n").slice(-2).join(" | ").slice(-240) : ""}` });
       }
     }
   });
   push({ state: "connecting", room, version: state.version, virtualIp });
   const self = proc;
-  // Online = the virtual address is actually assigned on a tunnel interface (checked for 45s).
   const online = async () => {
     for (let i = 0; i < 15; i++) {
       await new Promise((res) => setTimeout(res, 3000));
@@ -254,8 +344,8 @@ export async function join(bundle: JoinBundle) {
       }
     }
     if (state.proc === self) {
-      const tail = state.log.slice(-3).join(" | ").slice(-200);
-      push({ state: "error", room, version: state.version, virtualIp, detail: `45 秒内虚拟网卡没有拿到 ${virtualIp}：${tail}` });
+      const tailOut = (await tail(roomLogPath(room), 2));
+      push({ state: "error", room, version: state.version, virtualIp, detail: `45 秒内虚拟网卡没有拿到 ${virtualIp}${tailOut ? "：" + tailOut : ""}` });
     }
   };
   void online();
@@ -265,10 +355,18 @@ export async function join(bundle: JoinBundle) {
   return getStatus();
 }
 
+function roomLogPath(room: string) {
+  return pathJoin(runtimeRoot(), `easytier-${room}.log`);
+}
+
 export async function leave() {
   if (guardTimer) {
     clearInterval(guardTimer);
     guardTimer = undefined;
+  }
+  if (osPlatform() === "win32" && state.room) {
+    const stopFile = roomLogPath(state.room) + ".stop";
+    await fs.writeFile(stopFile, "stop").catch(() => {});
   }
   if (state.proc) {
     const proc = state.proc;
