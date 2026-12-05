@@ -136,8 +136,10 @@ async function ensureRuntime() {
   const dir = pathJoin(runtimeRoot(), "easytier", entry.version);
   let core = await findFile(dir, [exeName]);
   if (!core) {
-    push({ state: "preparing", detail: `下载 EasyTier ${entry.version}` });
-    const res = await fetch(entry.url);
+    push({ state: "preparing", detail: `下载 EasyTier ${entry.version}（${entry.url.split("/")[2]}）` });
+    const res = await fetch(entry.url, { signal: AbortSignal.timeout(180_000) }).catch((e) => {
+      throw new Error(`下载失败：无法连接 ${entry.url.split("/")[2]}（${String(e).slice(0, 80)}）`);
+    });
     if (!res.ok) throw new Error(`下载失败 HTTP ${res.status}`);
     const bytes = Buffer.from(await res.arrayBuffer());
     const hash = createHash("sha256").update(bytes).digest("hex");
