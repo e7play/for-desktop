@@ -17,6 +17,7 @@ import {
 import { initDiscordRpc } from "./native/discordRpc";
 import { initTray } from "./native/tray";
 import { destroyVirtualMic, initVirtualMic } from "./native/virtualMic";
+import { initRooms } from "./native/rooms";
 import { BUILD_URL, createMainWindow, mainWindow } from "./native/window";
 
 // In Flatpak, we have to update the temp dir to a shared directory across host and sandbox;
@@ -61,7 +62,7 @@ const onNotifyUser = (_info: IUpdateInfo) => {
 
 if (acquiredLock) {
   if (process.platform === "linux") {
-    app.setDesktopName("chat.stoat.StoatDesktop");
+    app.setDesktopName("e7");
   } else {
     // start auto update logic
     updateElectronApp({ onNotifyUser });
@@ -100,6 +101,7 @@ if (acquiredLock) {
     initVirtualMic();
     initAutoLaunch();
     initBadges();
+    initRooms();
 
     // follow the link the app was started with; after the tray exists, as
     // showing the window updates the tray menu
@@ -110,7 +112,7 @@ if (acquiredLock) {
 
     // Windows specific fix for notifications
     if (process.platform === "win32") {
-      app.setAppUserModelId("chat.stoat.notifications");
+      app.setAppUserModelId("cn.e7.notifications");
     }
   });
 

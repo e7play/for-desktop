@@ -1,7 +1,7 @@
 {
   "name": "e7-desktop",
   "productName": "e7",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "main": ".vite/build/main.js",
   "repository": "stoatchat/desktop",
   "scripts": {

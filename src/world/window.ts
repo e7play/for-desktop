@@ -51,6 +51,15 @@ contextBridge.exposeInMainWorld("native", {
   isWayland: () => ipcRenderer.invoke("getIsWayland"),
   destroyVirtualMic: () => ipcRenderer.invoke("destroyVirtualMic"),
 
+  // e7: networking sidecar for rooms
+  rooms: {
+    join: (bundle: unknown) => ipcRenderer.invoke("rooms:join", bundle),
+    leave: () => ipcRenderer.invoke("rooms:leave"),
+    status: () => ipcRenderer.invoke("rooms:status"),
+    onStatus: (callback: (status: unknown) => void) => {
+      ipcRenderer.on("rooms:status", (_event, status) => callback(status));
+    },
+  },
   onNavigate: (callback: (path: string) => void) => {
     onNavigate = callback;
     void takeNavigation();
