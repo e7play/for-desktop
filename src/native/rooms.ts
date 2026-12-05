@@ -389,9 +389,18 @@ export function getStatus() {
   return { ...status, log: state.log.slice(-40) };
 }
 
+export async function ensureRuntimeInfo() {
+  await ensureRuntime();
+  return { version: state.version, core: state.core };
+}
+
 export function initRooms() {
   ipcMain.handle("rooms:join", (_e, bundle: JoinBundle) => join(bundle).then(() => getStatus()));
   ipcMain.handle("rooms:leave", () => leave().then(() => getStatus()));
   ipcMain.handle("rooms:status", () => getStatus());
+  ipcMain.handle("rooms:ensure", () =>
+    ensureRuntimeInfo()
+      .then((r) => ({ ok: true, ...r }))
+      .catch((e) => ({ ok: false, error: String(e).slice(0, 300) })));
   app.on("before-quit", () => void leave());
 }
