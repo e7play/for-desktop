@@ -8,6 +8,7 @@
  */
 import { app, BrowserWindow, ipcMain } from "electron";
 import { spawn, execFile, type ChildProcess } from "node:child_process";
+import net from "node:net";
 import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import { homedir, platform as osPlatform, arch } from "node:os";
@@ -394,7 +395,31 @@ export async function ensureRuntimeInfo() {
   return { version: state.version, core: state.core };
 }
 
+/** Is something listening on localhost:<port>? (TCP connect to 127.0.0.1, no external tools needed.) */
+export function portListening(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = net.createConnection({ host: "127.0.0.1", port });
+    const done = (ok: boolean) => {
+      socket.destroy();
+      resolve(ok);
+    };
+    socket.setTimeout(400);
+    socket.once("connect", () => done(true));
+    socket.once("timeout", () => done(false));
+    socket.once("error", () => done(false));
+  });
+}
+
+/** Ports that expose the machine to mesh peers; reported to the confirm dialog. */
+export type PortCheck = { ssh: boolean; rdp: boolean };
+
+export async function checkExposedPorts(): Promise<PortCheck> {
+  const [ssh, rdp] = await Promise.all([portListening(22), portListening(3389)]);
+  return { ssh, rdp };
+}
+
 export function initRooms() {
+  ipcMain.handle("rooms:portCheck", () => checkExposedPorts());
   ipcMain.handle("rooms:join", (_e, bundle: JoinBundle) => join(bundle).then(() => getStatus()));
   ipcMain.handle("rooms:leave", () => leave().then(() => getStatus()));
   ipcMain.handle("rooms:status", () => getStatus());

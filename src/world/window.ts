@@ -56,6 +56,7 @@ contextBridge.exposeInMainWorld("native", {
     join: (bundle: unknown) => ipcRenderer.invoke("rooms:join", bundle),
     leave: () => ipcRenderer.invoke("rooms:leave"),
     status: () => ipcRenderer.invoke("rooms:status"),
+    portCheck: () => ipcRenderer.invoke("rooms:portCheck"),
     onStatus: (callback: (status: unknown) => void) => {
       ipcRenderer.on("rooms:status", (_event, status) => callback(status));
     },
