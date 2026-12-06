@@ -104,14 +104,24 @@ jobs:
       - name: Show the baked-in defaults
         shell: bash
         run: |
-          node -e "process.stdout.write(require('@electron/asar').extractFile('out/e7-${{ matrix.platform }}/resources/app.asar', '.vite/build/main.js'))" > main.js
+          # Windows may store the asar entry with backslashes: locate it instead of assuming the key.
+          node -e '
+            const asar = require("@electron/asar");
+            const archive = "out/e7-${{ matrix.platform }}/resources/app.asar";
+            const entries = asar.listPackage(archive);
+            const key = entries.find((e) => e.replace(/\\/g, "/").replace(/^\//, "") === ".vite/build/main.js");
+            if (!key) { console.error("main.js not found in asar; first entries:\n" + entries.slice(0, 60).join("\n")); process.exit(1); }
+            require("fs").writeFileSync("main.js", asar.extractFile(archive, key.replace(/^\//, "")));
+          '
           node -e '
             const src = require("fs").readFileSync("main.js", "utf8");
+            if (/__E7_DEFAULT_WEB_URL__|__E7_UPDATE_REPO__/.test(src)) { console.error("vite define not applied"); process.exit(1); }
             const web = src.match(/process\.env\.E7_WEB_URL\s*\?\?\s*([A-Za-z_$][\w$]*)/);
             const url = web && src.match(new RegExp("(?:const|let|var)\\s*" + web[1] + "\\s*=\\s*(\"[^\"]*\")"));
             console.log("E7_WEB_URL baked in:", url ? url[1] : "(define missing)");
             console.log("E7_UPDATE_REPO baked in:", (src.match(/process\.env\.E7_UPDATE_REPO\s*\?\?\s*("[^"]*"|void 0)/) || [])[1]);
-            process.exit(url ? 0 : 1);
+            if (process.env.E7_WEB_URL && !src.includes(process.env.E7_WEB_URL)) { console.error("E7_WEB_URL from the repository variable is not baked in"); process.exit(1); }
+            if (!url) process.exit(1);
           '
 
       - name: Checksums
