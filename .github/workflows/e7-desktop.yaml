@@ -2,7 +2,7 @@ name: e7 desktop
 
 # Builds the e7 desktop client (Electron 44 / electron-forge 7) from this fork's `e7` branch with the
 # instance URL baked in, and publishes GitHub Releases:
-#   windows-latest  squirrel.windows → e7-setup.exe, RELEASES, e7-<version>-full.nupkg   installer + auto-update feed
+#   windows-latest  squirrel → out/make/squirrel/win32/x64: e7-setup.exe, RELEASES, e7-<version>-full.nupkg   installer + auto-update feed
 #                   portable         → e7-win32-x64-<version>-portable.zip               zip of out/e7-win32-x64 (no updater)
 #   ubuntu-latest   zip               → e7-linux-x64-<version>.zip
 # Every run uploads the files as workflow artifacts (kept 14 days). Tag pushes (e7-v* or v*) also create a
@@ -46,7 +46,7 @@ jobs:
           - os: windows-latest
             platform: win32-x64
             name: windows x64 (installer + portable)
-            targets: squirrel.windows
+            targets: squirrel # maker name (not "squirrel.windows"); output lands in out/make/squirrel/win32/x64
           - os: ubuntu-latest
             platform: linux-x64
             name: linux x64 (zip)
@@ -86,9 +86,9 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item out/make/squirrel.windows/x64/e7-setup.exe dist/
-          Copy-Item out/make/squirrel.windows/x64/RELEASES dist/
-          Copy-Item out/make/squirrel.windows/x64/*-full.nupkg dist/
+          Copy-Item out/make/squirrel/win32/x64/e7-setup.exe dist/
+          Copy-Item out/make/squirrel/win32/x64/RELEASES dist/
+          Copy-Item out/make/squirrel/win32/x64/*-full.nupkg dist/
           # portable build = the packaged app folder itself (top-level folder e7-win32-x64/), no installer, no updater
           Compress-Archive -Path out/e7-win32-x64 -DestinationPath "dist/e7-win32-x64-${{ steps.pkg.outputs.version }}-portable.zip"
           Get-ChildItem dist | Select-Object Name, Length | Format-Table -AutoSize
