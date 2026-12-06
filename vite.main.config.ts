@@ -27,8 +27,22 @@ const copyBadges = (): Plugin => ({
   },
 });
 
+// e7: the instance URL and the auto-update channel are baked into the main process at
+// build time. Set E7_WEB_URL / E7_UPDATE_REPO in the *build* environment (GitHub Actions
+// reads the E7_WEB_URL repository variable; locally `E7_WEB_URL=https://chat.example.com electron-forge make`)
+// and the packaged app uses them as defaults. Unset → "" → the app falls back to the runtime
+// environment variables and finally to the local dev instance (src/native/window.ts, src/main.ts).
+// Vite substitutes these identifiers only through `define`; `process.env.*` is left untouched in a
+// main-process build, hence the dedicated globals.
+const DEFAULT_WEB_URL = process.env.E7_WEB_URL ?? "";
+const UPDATE_REPO = process.env.E7_UPDATE_REPO ?? "";
+
 // https://vitejs.dev/config
 export default defineConfig({
+  define: {
+    __E7_DEFAULT_WEB_URL__: JSON.stringify(DEFAULT_WEB_URL),
+    __E7_UPDATE_REPO__: JSON.stringify(UPDATE_REPO),
+  },
   plugins: [copyBadges()],
   build: {
     rollupOptions: {

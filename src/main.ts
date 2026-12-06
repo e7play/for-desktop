@@ -68,13 +68,16 @@ if (acquiredLock) {
     // Windows: only Squirrel installs have Update.exe next to the app-<version> folder (the portable zip does not)
     fs.existsSync(path.join(path.dirname(process.execPath), "..", "Update.exe"))
   ) {
-    // start auto update logic — only against our own release channel, never the upstream repo from package.json
-    const repo = process.env.E7_UPDATE_REPO;
+    // start auto update logic — only against our own release channel, never the upstream repo from package.json.
+    // E7_UPDATE_REPO in the runtime environment wins; otherwise the channel baked in at build time
+    // (__E7_UPDATE_REPO__ ← E7_UPDATE_REPO while building; GitHub Actions sets it to this fork).
+    const repo =
+      process.env.E7_UPDATE_REPO ?? (__E7_UPDATE_REPO__ || undefined);
     if (repo) {
       updateElectronApp({ repo, onNotifyUser });
     } else {
       console.log(
-        "[updater] skipped: no e7 release channel (set E7_UPDATE_REPO owner/repo)",
+        "[updater] skipped: no e7 release channel (set E7_UPDATE_REPO=owner/repo at runtime or build time)",
       );
     }
   } else {

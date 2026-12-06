@@ -1,0 +1,157 @@
+name: e7 desktop
+
+# Builds the e7 desktop client (Electron 44 / electron-forge 7) from this fork's `e7` branch with the
+# instance URL baked in, and publishes GitHub Releases:
+#   windows-latest  squirrel.windows → e7-setup.exe, RELEASES, e7-<version>-full.nupkg   installer + auto-update feed
+#                   portable         → e7-win32-x64-<version>-portable.zip               zip of out/e7-win32-x64 (no updater)
+#   ubuntu-latest   zip               → e7-linux-x64-<version>.zip
+# Every run uploads the files as workflow artifacts (kept 14 days). Tag pushes (e7-v* or v*) also create a
+# GitHub Release with all of them attached — that release is what the in-app updater reads through
+# https://update.electronjs.org (docs/desktop-build.md,「用 GitHub Actions 出包」).
+#
+# Build-time defaults (define in vite.main.config.ts, used by src/native/window.ts and src/main.ts):
+#   E7_WEB_URL       repository variable E7_WEB_URL = the public instance URL (https://chat.example.com).
+#                    Unset → "" → the packaged app falls back to the runtime env var / http://localhost:18080.
+#   E7_UPDATE_REPO   always this repository (owner/repo) — the in-app updater's release channel.
+#
+# Auto-update needs plain-SemVer release tags: update.electronjs.org ignores every release whose tag is not
+# vX.Y.Z. Tag desktop releases v1.7.0; e7-v1.7.0 builds the same files but is only good for manual download.
+
+on:
+  push:
+    branches: [e7]
+    tags: ["e7-v*", "v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e7-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: "true"
+  E7_WEB_URL: ${{ vars.E7_WEB_URL }}
+  E7_UPDATE_REPO: ${{ github.repository }}
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win32-x64
+            name: windows x64 (installer + portable)
+            targets: squirrel.windows
+          - os: ubuntu-latest
+            platform: linux-x64
+            name: linux x64 (zip)
+            targets: zip
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Read version
+        id: pkg
+        shell: bash
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build (${{ matrix.targets }})
+        run: npx electron-forge make --targets=${{ matrix.targets }}
+
+      # Everything that gets handed out goes to dist/ with the same names on every OS,
+      # so one upload step and one release step serve both jobs.
+      - name: Collect Windows files (installer, update feed, portable zip)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item out/make/squirrel.windows/x64/e7-setup.exe dist/
+          Copy-Item out/make/squirrel.windows/x64/RELEASES dist/
+          Copy-Item out/make/squirrel.windows/x64/*-full.nupkg dist/
+          # portable build = the packaged app folder itself (top-level folder e7-win32-x64/), no installer, no updater
+          Compress-Archive -Path out/e7-win32-x64 -DestinationPath "dist/e7-win32-x64-${{ steps.pkg.outputs.version }}-portable.zip"
+          Get-ChildItem dist | Select-Object Name, Length | Format-Table -AutoSize
+
+      - name: Collect Linux files (zip)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p dist
+          cp out/make/zip/linux/x64/e7-linux-x64-${{ steps.pkg.outputs.version }}.zip dist/
+          ls -la dist
+
+      # Fails if the defines are not wired: the log shows which instance URL / update channel this build carries.
+      - name: Show the baked-in defaults
+        shell: bash
+        run: |
+          node -e "process.stdout.write(require('@electron/asar').extractFile('out/e7-${{ matrix.platform }}/resources/app.asar', '.vite/build/main.js'))" > main.js
+          node -e '
+            const src = require("fs").readFileSync("main.js", "utf8");
+            const web = src.match(/process\.env\.E7_WEB_URL\s*\?\?\s*([A-Za-z_$][\w$]*)/);
+            const url = web && src.match(new RegExp("(?:const|let|var)\\s*" + web[1] + "\\s*=\\s*(\"[^\"]*\")"));
+            console.log("E7_WEB_URL baked in:", url ? url[1] : "(define missing)");
+            console.log("E7_UPDATE_REPO baked in:", (src.match(/process\.env\.E7_UPDATE_REPO\s*\?\?\s*("[^"]*"|void 0)/) || [])[1]);
+            process.exit(url ? 0 : 1);
+          '
+
+      - name: Checksums
+        shell: bash
+        run: cd dist && sha256sum ./* > SHA256SUMS-${{ matrix.platform }} && cat SHA256SUMS-${{ matrix.platform }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e7-desktop-${{ matrix.platform }}
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error
+
+  release:
+    name: GitHub Release
+    # Tag pushes only, and after both builds succeeded so the release always carries the complete update feed.
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e7-desktop-*
+          path: dist
+          merge-multiple: true
+
+      # The Squirrel feed (RELEASES + .nupkg + setup exe), the portable zip and the linux zip.
+      # update.electronjs.org serves Windows clients from this release's RELEASES file; it skips
+      # drafts and prereleases, which is why the release is a plain one.
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/e7-setup.exe
+            dist/RELEASES
+            dist/*-full.nupkg
+            dist/e7-win32-x64-*-portable.zip
+            dist/e7-linux-x64-*.zip
+            dist/SHA256SUMS-*

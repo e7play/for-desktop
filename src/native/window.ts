@@ -20,11 +20,20 @@ import { startVirtualMic } from "./virtualMic";
 // global reference to main window
 export let mainWindow: BrowserWindow;
 
+// Which web app (instance) this build loads, in order of precedence:
+//  1. the --force-server=<url> switch
+//  2. E7_WEB_URL in the environment at runtime (launchers, test VMs)
+//  3. the URL baked in at build time: __E7_DEFAULT_WEB_URL__ comes from E7_WEB_URL in the build
+//     environment (GitHub Actions sets it from the E7_WEB_URL repository variable)
+//  4. the local dev instance, so that `electron-forge start` keeps working
+const DEFAULT_WEB_URL = __E7_DEFAULT_WEB_URL__ || "http://localhost:18080";
+
 // currently in-use build
 export const BUILD_URL = new URL(
   app.commandLine.hasSwitch("force-server")
     ? app.commandLine.getSwitchValue("force-server")
-    : /*MAIN_WINDOW_VITE_DEV_SERVER_URL ??*/ (process.env.E7_WEB_URL ?? "http://localhost:18080"),
+    : /*MAIN_WINDOW_VITE_DEV_SERVER_URL ??*/ (process.env.E7_WEB_URL ??
+        DEFAULT_WEB_URL),
 );
 
 // internal window state
@@ -89,7 +98,8 @@ export function createMainWindow() {
     mainWindow.maximize();
   }
 
-  // load the entrypoint
+  // load the entrypoint (log it: tells which instance this build was baked for)
+  console.log(`[e7] loading web app from ${BUILD_URL.href}`);
   mainWindow
     .loadURL(BUILD_URL.toString())
     .then(() => mainWindow.webContents.reload());
