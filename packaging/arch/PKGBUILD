@@ -1,0 +1,23 @@
+# Maintainer: e7 Play <noreply@e7.gg>
+# Prebuilt Electron app (built from e7play/for-desktop, branch e7) — no compilation here.
+pkgname=e7-desktop
+pkgver=1.7.0
+pkgrel=1
+pkgdesc="e7 Play desktop client (Powered by Stoat, AGPL-3.0)"
+arch=('x86_64')
+url="https://e7.gg"
+license=('AGPL-3.0')
+depends=(gtk3 nss libxss libsecret libnotify xdg-utils libappindicator-gtk3 alsa-lib libpulse dbus libglvnd)
+options=(!strip !debug !lto)
+source=("e7-linux-x64-$pkgver.zip" "e7.desktop" "e7.png" "e7.sh")
+sha256sums=('cf3ae80fee0fa782dfc54121c74658747770bc9f0a4f00885ea58687a7c430dc' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -dm755 "$pkgdir/opt/$pkgname"
+  cp -a "$srcdir/e7-linux-x64/." "$pkgdir/opt/$pkgname/"
+  # Electron's setuid helper (only used when unprivileged user namespaces are disabled)
+  chmod 4755 "$pkgdir/opt/$pkgname/chrome-sandbox" 2>/dev/null || true
+  install -Dm644 "$srcdir/e7.desktop" "$pkgdir/usr/share/applications/e7.desktop"
+  install -Dm644 "$srcdir/e7.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/e7.png"
+  install -Dm755 "$srcdir/e7.sh" "$pkgdir/usr/bin/e7"
+}

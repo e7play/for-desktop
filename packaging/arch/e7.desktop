@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=e7
+GenericName=Instant Messenger
+Comment=e7 Play desktop client (Powered by Stoat)
+Exec=/usr/bin/e7 %U
+Icon=e7
+Type=Application
+Categories=Network;InstantMessaging;
+StartupWMClass=e7
+Terminal=false
+MimeType=x-scheme-handler/e7;
