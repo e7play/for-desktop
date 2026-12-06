@@ -1,9 +1,10 @@
-import { Menu, Tray, nativeImage } from "electron";
+import { Menu, Tray, nativeImage, shell } from "electron";
 
 import trayIconAsset from "../../assets/desktop/icon.png?asset";
 import macOsTrayIconAsset from "../../assets/desktop/iconTemplate.png?asset";
 import { version } from "../../package.json";
 
+import { APP_NAME, ATTRIBUTION_LINE, SOURCE_URL } from "../e7/brand";
 import { mainWindow, quitApp } from "./window";
 
 // internal tray state
@@ -25,7 +26,7 @@ export function initTray() {
   const trayIcon = createTrayIcon();
   tray = new Tray(trayIcon);
   updateTrayMenu();
-  tray.setToolTip("Stoat for Desktop");
+  tray.setToolTip(APP_NAME);
   tray.setImage(trayIcon);
   tray.on("click", () => {
     if (mainWindow.isVisible()) {
@@ -40,15 +41,25 @@ export function initTray() {
 export function updateTrayMenu() {
   tray!.setContextMenu(
     Menu.buildFromTemplate([
-      { label: "Stoat for Desktop", type: "normal", enabled: false },
+      { label: APP_NAME, type: "normal", enabled: false },
       {
-        label: "Version",
+        // the desktop's About surface: version, attribution, licence, source
+        label: "About",
         type: "submenu",
         submenu: Menu.buildFromTemplate([
           {
-            label: version,
+            label: `${APP_NAME} ${version}`,
             type: "normal",
             enabled: false,
+          },
+          { label: ATTRIBUTION_LINE, type: "normal", enabled: false },
+          { type: "separator" },
+          {
+            label: "Source Code",
+            type: "normal",
+            click() {
+              void shell.openExternal(SOURCE_URL);
+            },
           },
         ]),
       },

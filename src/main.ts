@@ -81,7 +81,7 @@ if (acquiredLock) {
     console.log("[updater] skipped: not a Squirrel install (portable build)");
   }
 
-  // facilitate stoat:// links
+  // facilitate e7:// links
   registerProtocol();
 
   // necessary macOS glue
@@ -129,7 +129,7 @@ if (acquiredLock) {
     }
   });
 
-  // Focus the window if we try to launch again, following any stoat:// link
+  // Focus the window if we try to launch again, following any e7:// link
   // it was launched with (Windows and Linux)
   app.on("second-instance", (_event, argv) => {
     const link = findDeepLink(argv);

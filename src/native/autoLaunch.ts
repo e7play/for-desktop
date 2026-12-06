@@ -2,8 +2,12 @@ import AutoLaunch from "auto-launch";
 
 import { ipcMain } from "electron";
 
+import { APP_NAME } from "../e7/brand";
+
+// the name becomes ~/.config/autostart/<name>.desktop on Linux and the login
+// item label on macOS / Windows, so it must be ours, not upstream's
 export const autoLaunch = new AutoLaunch({
-  name: "Stoat",
+  name: APP_NAME,
 });
 
 export function initAutoLaunch() {

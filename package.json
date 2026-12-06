@@ -3,7 +3,11 @@
   "productName": "e7",
   "version": "1.7.0",
   "main": ".vite/build/main.js",
-  "repository": "stoatchat/desktop",
+  "license": "AGPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/stoatchat/for-desktop"
+  },
   "scripts": {
     "start": "electron-forge start -- --no-sandbox",
     "package": "electron-forge package",
@@ -13,8 +17,8 @@
     "lint:fix": "eslint --fix --ext .ts,.tsx .",
     "fmt": "prettier --check 'src/**/*.{ts,tsx,json}'",
     "fmt:fix": "prettier --write 'src/**/*.{ts,tsx,json}'",
-    "install:flatpak": "flatpak --user install out/make/flatpak/x86_64/chat.stoat.StoatDesktop_stable_x86_64.flatpak",
-    "run:flatpak": "flatpak run --log-session-bus chat.stoat.StoatDesktop",
+    "install:flatpak": "flatpak --user install out/make/flatpak/x86_64/cn.e7.desktop_stable_x86_64.flatpak",
+    "run:flatpak": "flatpak run --log-session-bus cn.e7.desktop",
     "run:nix": "/usr/bin/env electron-nix ."
   },
   "keywords": [],
@@ -22,6 +26,11 @@
     "name": "izzy",
     "email": "me@insrt.uk"
   },
+  "contributors": [
+    {
+      "name": "e7"
+    }
+  ],
   "devDependencies": {
     "@electron-forge/cli": "^7.11.2",
     "@electron-forge/maker-appx": "^7.11.2",

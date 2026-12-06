@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 
 import { version } from "../../package.json";
+import { brand } from "../e7/brand";
 import type {
   JoinBundle,
   PortCheck,
@@ -8,7 +9,7 @@ import type {
   TailscaleInfo,
 } from "../native/rooms";
 
-// stoat:// links wait in the main process until the app is ready for them,
+// e7:// links wait in the main process until the app is ready for them,
 // so a reload before then loses nothing
 let onNavigate: ((path: string) => void) | undefined;
 async function takeNavigation() {
@@ -30,6 +31,10 @@ contextBridge.exposeInMainWorld("native", {
     electron: () => process.versions.electron,
     desktop: () => version,
   },
+
+  // e7: attribution for the client's About page (name, licence, "Powered by
+  // Stoat", source link from E7_SOURCE_URL, third-party-build notice)
+  brand: { ...brand },
 
   minimise: () => ipcRenderer.send("minimise"),
   maximise: () => ipcRenderer.send("maximise"),

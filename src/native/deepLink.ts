@@ -5,13 +5,13 @@ import { app, ipcMain } from "electron";
 import { createMainWindow, mainWindow } from "./window";
 
 /**
- * Link scheme (stoat://)
+ * Link scheme (e7://; upstream registered stoat://)
  */
 export const PROTOCOL = "e7";
 
 /**
- * In-app path for a `stoat://` link.
- * They are 1:1, so `stoat://a/b?c` opens `/a/b?c`
+ * In-app path for an `e7://` link.
+ * They are 1:1, so `e7://a/b?c` opens `/a/b?c`
  *
  * Any website can open these links, so they only ever navigate and never take an action on the user's behalf.
  */
@@ -32,7 +32,7 @@ export function deepLinkPath(link: string): string | null {
 }
 
 /**
- * Find a `stoat://` link among command line arguments, as Windows and Linux
+ * Find an `e7://` link among command line arguments, as Windows and Linux
  * pass it when opening the app
  */
 export function findDeepLink(argv: string[]): string | undefined {
@@ -50,8 +50,8 @@ let pending: { id: number; target: string } | undefined;
 let nextId = 0;
 
 /**
- * Bring the window forward, recreating it if it was closed, and follow a
- * `stoat://` link in it
+ * Bring the window forward, recreating it if it was closed, and follow an
+ * `e7://` link in it
  */
 export function openDeepLink(link: string) {
   // A recreated window may start hidden (start minimised), so show it too
@@ -83,7 +83,7 @@ export function initDeepLinks() {
 }
 
 /**
- * Make this app the handler for `stoat://` links
+ * Make this app the handler for `e7://` links
  */
 export function registerProtocol() {
   if (process.defaultApp && process.argv.length >= 2) {

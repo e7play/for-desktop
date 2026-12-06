@@ -59,7 +59,10 @@ const store = new Store<DesktopConfig>({
     startMinimisedToTray: false,
     spellchecker: true,
     hardwareAcceleration: true,
-    discordRpc: true,
+    // e7: off unless the operator configures a Discord application
+    // (E7_DISCORD_APP_ID in src/native/discordRpc.ts); upstream defaulted to
+    // on because it shipped Stoat's application id
+    discordRpc: false,
     windowState: {
       x: 0,
       y: 0,

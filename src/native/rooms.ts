@@ -450,6 +450,9 @@ async function startTailscaled(rt: TailscaleRuntime) {
     // A system tailscaled (distro package) already owns the default "tailscale0" name and
     // CreateTUN("tailscale0") then fails; use our own interface name.
     "--tun=e7mesh0",
+    // We run as the user (setcap only), so netfilter rules cannot be installed; skip the
+    // "ts-input: Permission denied" health warning instead of trying.
+    "--netfilter-mode=off",
     "--port",
     "0",
   ];

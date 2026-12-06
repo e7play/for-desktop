@@ -178,11 +178,14 @@ const config: ForgeConfig = {
     }),
   ],
   publishers: [
+    // e7: never publish to the upstream repository. The target comes from E7_UPDATE_REPO
+    // ("owner/repo", the same variable the in-app updater uses); without it the placeholder owner
+    // makes `electron-forge publish` fail fast instead of pushing to stoatchat/for-desktop.
     new PublisherGithub({
-      repository: {
-        owner: "stoatchat",
-        name: "for-desktop",
-      },
+      repository: (() => {
+        const [owner, name] = (process.env.E7_UPDATE_REPO ?? "e7-placeholder/desktop").split("/");
+        return { owner, name };
+      })(),
     }),
   ],
 };
