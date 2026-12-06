@@ -15,9 +15,9 @@ import {
   registerProtocol,
 } from "./native/deepLink";
 import { initDiscordRpc } from "./native/discordRpc";
+import { initRooms } from "./native/rooms";
 import { initTray } from "./native/tray";
 import { destroyVirtualMic, initVirtualMic } from "./native/virtualMic";
-import { initRooms } from "./native/rooms";
 import { BUILD_URL, createMainWindow, mainWindow } from "./native/window";
 
 // In Flatpak, we have to update the temp dir to a shared directory across host and sandbox;
@@ -63,9 +63,22 @@ const onNotifyUser = (_info: IUpdateInfo) => {
 if (acquiredLock) {
   if (process.platform === "linux") {
     app.setDesktopName("e7");
+  } else if (
+    process.platform === "darwin" ||
+    // Windows: only Squirrel installs have Update.exe next to the app-<version> folder (the portable zip does not)
+    fs.existsSync(path.join(path.dirname(process.execPath), "..", "Update.exe"))
+  ) {
+    // start auto update logic — only against our own release channel, never the upstream repo from package.json
+    const repo = process.env.E7_UPDATE_REPO;
+    if (repo) {
+      updateElectronApp({ repo, onNotifyUser });
+    } else {
+      console.log(
+        "[updater] skipped: no e7 release channel (set E7_UPDATE_REPO owner/repo)",
+      );
+    }
   } else {
-    // start auto update logic
-    updateElectronApp({ onNotifyUser });
+    console.log("[updater] skipped: not a Squirrel install (portable build)");
   }
 
   // facilitate stoat:// links

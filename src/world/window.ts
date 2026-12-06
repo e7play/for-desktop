@@ -1,6 +1,12 @@
 import { contextBridge, ipcRenderer } from "electron";
 
 import { version } from "../../package.json";
+import type {
+  JoinBundle,
+  PortCheck,
+  SidecarStatus,
+  TailscaleInfo,
+} from "../native/rooms";
 
 // stoat:// links wait in the main process until the app is ready for them,
 // so a reload before then loses nothing
@@ -51,13 +57,22 @@ contextBridge.exposeInMainWorld("native", {
   isWayland: () => ipcRenderer.invoke("getIsWayland"),
   destroyVirtualMic: () => ipcRenderer.invoke("destroyVirtualMic"),
 
-  // e7: networking sidecar for rooms
+  // e7: networking sidecar for rooms (EasyTier bundles and Tailscale / Headscale bundles)
   rooms: {
-    join: (bundle: unknown) => ipcRenderer.invoke("rooms:join", bundle),
-    leave: () => ipcRenderer.invoke("rooms:leave"),
-    status: () => ipcRenderer.invoke("rooms:status"),
-    portCheck: () => ipcRenderer.invoke("rooms:portCheck"),
-    onStatus: (callback: (status: unknown) => void) => {
+    /** Start the sidecar for a join bundle; resolves with the first SidecarStatus (plus log). */
+    join: (bundle: JoinBundle): Promise<SidecarStatus & { log: string[] }> =>
+      ipcRenderer.invoke("rooms:join", bundle),
+    leave: (): Promise<SidecarStatus & { log: string[] }> =>
+      ipcRenderer.invoke("rooms:leave"),
+    status: (): Promise<SidecarStatus & { log: string[] }> =>
+      ipcRenderer.invoke("rooms:status"),
+    /** Download + verify the EasyTier runtime on demand; Tailscale is only detected. */
+    ensure: (): Promise<
+      | { ok: true; version?: string; core?: string; tailscale: TailscaleInfo }
+      | { ok: false; error: string }
+    > => ipcRenderer.invoke("rooms:ensure"),
+    portCheck: (): Promise<PortCheck> => ipcRenderer.invoke("rooms:portCheck"),
+    onStatus: (callback: (status: SidecarStatus) => void) => {
       ipcRenderer.on("rooms:status", (_event, status) => callback(status));
     },
   },
