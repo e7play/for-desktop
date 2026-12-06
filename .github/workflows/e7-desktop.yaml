@@ -104,14 +104,15 @@ jobs:
       - name: Show the baked-in defaults
         shell: bash
         run: |
-          # Windows may store the asar entry with backslashes: locate it instead of assuming the key.
+          # @electron/asar's extractFile splits the lookup path by the OS separator (backslash on Windows),
+          # so unpack the whole archive and let the filesystem resolve .vite/build/main.js instead.
           node -e '
-            const asar = require("@electron/asar");
-            const archive = "out/e7-${{ matrix.platform }}/resources/app.asar";
-            const entries = asar.listPackage(archive);
-            const key = entries.find((e) => e.replace(/\\/g, "/").replace(/^\//, "") === ".vite/build/main.js");
-            if (!key) { console.error("main.js not found in asar; first entries:\n" + entries.slice(0, 60).join("\n")); process.exit(1); }
-            require("fs").writeFileSync("main.js", asar.extractFile(archive, key.replace(/^\//, "")));
+            const asar = require("@electron/asar"), fs = require("fs"), path = require("path"), os = require("os");
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), "e7-asar-"));
+            asar.extractAll("out/e7-${{ matrix.platform }}/resources/app.asar", dir);
+            const file = path.join(dir, ".vite", "build", "main.js");
+            if (!fs.existsSync(file)) { console.error("main.js missing; archive root:", fs.readdirSync(dir).join(", ")); process.exit(1); }
+            fs.copyFileSync(file, "main.js");
           '
           node -e '
             const src = require("fs").readFileSync("main.js", "utf8");
