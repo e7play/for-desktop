@@ -450,9 +450,9 @@ async function startTailscaled(rt: TailscaleRuntime) {
     // A system tailscaled (distro package) already owns the default "tailscale0" name and
     // CreateTUN("tailscale0") then fails; use our own interface name.
     "--tun=e7mesh0",
-    // We run as the user (setcap only), so netfilter rules cannot be installed; skip the
-    // "ts-input: Permission denied" health warning instead of trying.
-    "--netfilter-mode=off",
+    // No --netfilter-mode here: tailscaled 1.106+ dropped that flag (it prints its usage and
+    // exits, which is what "tailscaled 启动失败" showed). The mode is an `up` preference now,
+    // passed in joinTailscale for our bundled daemon only.
     "--port",
     "0",
   ];
@@ -856,6 +856,9 @@ async function joinTailscale(
     tj.hostname,
     "--accept-routes=false",
     "--accept-dns=false",
+    // We run our own tailscaled as the user (setcap only): no netfilter rules on the host.
+    // The user's system daemon (kind=system) keeps whatever it is configured with.
+    ...(rt.bundled && osPlatform() === "linux" ? ["--netfilter-mode=off"] : []),
   ]);
   if (rt.wasLoggedIn) args.push("--force-reauth");
   log(
