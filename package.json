@@ -1,7 +1,7 @@
 {
   "name": "e7-desktop",
   "productName": "e7",
-  "version": "1.7.2",
+  "version": "1.7.3",
   "main": ".vite/build/main.js",
   "license": "AGPL-3.0-or-later",
   "repository": {

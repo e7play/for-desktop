@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.7.3](https://github.com/e7play/for-desktop/compare/v1.7.2...v1.7.3) (2026-12-12)
+
+
+### Bug Fixes
+
+* **e7:** define `__E7_SOURCE_URL__` in `vite.preload.config.ts` (and guard `typeof` in `brand.ts`) — fixes `ReferenceError: __E7_SOURCE_URL__ is not defined` in `preload.js` that prevented `window.native` (including `window.native.rooms` mesh networking) from being exposed in v1.7.2
+
+
 ## [1.7.2](https://github.com/e7play/for-desktop/compare/v1.7.1...v1.7.2) (2026-12-12)
 
 
