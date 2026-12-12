@@ -39,17 +39,27 @@ jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    # arm64 is cross-packaged on an x64 runner (prebuilt Electron + prebuilt native modules);
+    # if that ever breaks it must not hold back the x64 release.
+    continue-on-error: ${{ matrix.arch != 'x64' }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
             platform: win32-x64
+            arch: x64
             name: windows x64 (installer + portable)
             targets: squirrel # the maker NAME is "squirrel"; MakerSquirrel writes to out/make/squirrel.windows/<arch>
           - os: ubuntu-latest
             platform: linux-x64
+            arch: x64
             name: linux x64 (zip)
+            targets: zip
+          - os: ubuntu-latest
+            platform: linux-arm64
+            arch: arm64
+            name: linux arm64 (zip, cross-packaged)
             targets: zip
     steps:
       - uses: actions/checkout@v4
@@ -96,7 +106,9 @@ jobs:
       - name: Build (${{ matrix.targets }})
         env:
           npm_config_arch: ${{ matrix.arch }}
-        run: npx electron-forge make --targets=${{ matrix.targets }} --arch=${{ matrix.arch }}
+        run: |
+          ls node_modules/.bin | grep -x electron-forge || { echo "::error::@electron-forge/cli not installed"; exit 1; }
+          node_modules/.bin/electron-forge make --targets=${{ matrix.targets }} --arch=${{ matrix.arch }}
 
       # Everything that gets handed out goes to dist/ with the same names on every OS,
       # so one upload step and one release step serve both jobs.
