@@ -1,12 +1,12 @@
 {
   "name": "e7-desktop",
   "productName": "e7",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "main": ".vite/build/main.js",
   "license": "AGPL-3.0-or-later",
   "repository": {
     "type": "git",
-    "url": "https://github.com/stoatchat/for-desktop"
+    "url": "https://github.com/e7play/for-desktop"
   },
   "scripts": {
     "start": "electron-forge start -- --no-sandbox",

@@ -54,6 +54,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Without the instance URL the app would fall back to http://localhost:18080 at runtime —
+      # never ship that. Settings → Secrets and variables → Actions → Variables → E7_WEB_URL.
+      - name: Require E7_WEB_URL
+        shell: bash
+        run: |
+          if [ -z "$E7_WEB_URL" ]; then
+            echo "::error::repository variable E7_WEB_URL is not set — the build would default to localhost"; exit 1
+          fi
+          echo "instance: $E7_WEB_URL"
+
       - uses: pnpm/action-setup@v4
         with:
           run_install: false

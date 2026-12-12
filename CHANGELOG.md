@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.7.1](https://github.com/e7play/for-desktop/compare/v1.7.0...v1.7.1) (2026-12-12)
+
+
+e7 fork release (the first one published from this fork; 1.7.0 artefacts were built locally).
+
+
+### Bug Fixes
+
+* **e7:** tailscaled 1.106 dropped `--netfilter-mode` — pass it on `tailscale up` instead, so the bundled Tailscale daemon starts on Linux ([0ebcdd5](https://github.com/e7play/for-desktop/commit/0ebcdd5))
+* **e7:** mesh member management, instant re-join on `MeshNetworkReset`, kick / ban snackbar (web client served by the instance)
+
+
+## 1.7.0
+
+Upstream tag; Linux / Windows portable artefacts built locally (see docs/desktop-build.md).
+
+
 ## [1.6.0](https://github.com/stoatchat/for-desktop/compare/v1.5.4...v1.6.0) (2026-11-30)
 
 
