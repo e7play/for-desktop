@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.7.2](https://github.com/e7play/for-desktop/compare/v1.7.1...v1.7.2) (2026-12-12)
+
+
+### Features & Fixes
+
+* **e7:** bake `E7_SOURCE_URL` into main process builds (AGPL §13), ship `LICENSE` resource, rename PipeWire/PulseAudio virtual audio nodes to `e7-virtual-*`, and fix Arch PKGBUILD `/opt/e7-desktop` directory permissions
+* **e7 (paired web/backend fixes):** fix `@systembot` display name/bot hydration and DM/slash-command 403 permissions, and stop `ERR_NETWORK_CHANGED` during EasyTier/Tailscale TUN creation from clearing mesh state or emptying the join dialog
+
+
 ## [1.7.1](https://github.com/e7play/for-desktop/compare/v1.7.0...v1.7.1) (2026-12-12)
 
 
