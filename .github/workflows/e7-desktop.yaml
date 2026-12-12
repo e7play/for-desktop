@@ -74,10 +74,17 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
+        env:
+          npm_config_arch: ${{ matrix.arch }} # lets prebuild-install fetch the arm64 binaries when cross-packaging
         run: pnpm install --frozen-lockfile
 
+      # pnpm exec, not npx: npx went looking for typescript\bin\tsc under the repo root on the
+      # Windows runner and failed; pnpm exec runs exactly what the lockfile installed.
       - name: Type check
-        run: npx tsc --noEmit
+        shell: bash
+        run: |
+          ls node_modules/.bin | grep -x tsc || { echo "::error::typescript not installed"; exit 1; }
+          node_modules/.bin/tsc --noEmit
 
       - name: Read version
         id: pkg
@@ -87,7 +94,9 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Build (${{ matrix.targets }})
-        run: npx electron-forge make --targets=${{ matrix.targets }}
+        env:
+          npm_config_arch: ${{ matrix.arch }}
+        run: npx electron-forge make --targets=${{ matrix.targets }} --arch=${{ matrix.arch }}
 
       # Everything that gets handed out goes to dist/ with the same names on every OS,
       # so one upload step and one release step serve both jobs.
@@ -107,7 +116,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           mkdir -p dist
-          cp out/make/zip/linux/x64/e7-linux-x64-${{ steps.pkg.outputs.version }}.zip dist/
+          cp out/make/zip/linux/${{ matrix.arch }}/e7-linux-${{ matrix.arch }}-${{ steps.pkg.outputs.version }}.zip dist/
           ls -la dist
 
       # Fails if the defines are not wired: the log shows which instance URL / update channel this build carries.
@@ -139,10 +148,43 @@ jobs:
         shell: bash
         run: cd dist && sha256sum ./* > SHA256SUMS-${{ matrix.platform }} && cat SHA256SUMS-${{ matrix.platform }}
 
+      # One artifact per file (upload-artifact always zips what it is given): the installer,
+      # the update feed (RELEASES + .nupkg must travel together), the portable zip, the linux
+      # zip, the checksums — each downloads on its own instead of one archive with everything.
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: e7-desktop-${{ matrix.platform }}-installer
+          path: dist/e7-setup.exe
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: e7-desktop-${{ matrix.platform }}-update-feed
+          path: |
+            dist/RELEASES
+            dist/*-full.nupkg
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: e7-desktop-${{ matrix.platform }}-portable
+          path: dist/e7-win32-x64-*-portable.zip
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: e7-desktop-${{ matrix.platform }}-zip
+          path: dist/e7-linux-*.zip
+          retention-days: 14
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: e7-desktop-${{ matrix.platform }}
-          path: dist/
+          name: e7-desktop-${{ matrix.platform }}-sha256sums
+          path: dist/SHA256SUMS-${{ matrix.platform }}
           retention-days: 14
           if-no-files-found: error
 
