@@ -1,5 +1,5 @@
 {
-  description = "Stoat for Desktop Development shell";
+  description = "e7 for Desktop development shell (fork of Stoat for Desktop)";
 
   inputs = {
     nixpkgs.url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst";

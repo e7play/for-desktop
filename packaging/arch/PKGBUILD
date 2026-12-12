@@ -2,7 +2,7 @@
 # Prebuilt Electron app (built from e7play/for-desktop, branch e7) — no compilation here.
 pkgname=e7-desktop
 pkgver=1.7.0
-pkgrel=1
+pkgrel=2
 pkgdesc="e7 Play desktop client (Powered by Stoat, AGPL-3.0)"
 arch=('x86_64')
 url="https://e7.gg"
@@ -15,6 +15,10 @@ sha256sums=('cf3ae80fee0fa782dfc54121c74658747770bc9f0a4f00885ea58687a7c430dc' '
 package() {
   install -dm755 "$pkgdir/opt/$pkgname"
   cp -a "$srcdir/e7-linux-x64/." "$pkgdir/opt/$pkgname/"
+  # `cp -a <dir>/.` also copies the source dir's OWN mode onto the target dir, undoing the
+  # install -dm755 above: the electron-forge zip stores its top-level dir as 0700, which
+  # would leave /opt/e7-desktop untraversable for normal users (`e7` → "权限不够").
+  chmod 755 "$pkgdir/opt/$pkgname"
   # Electron's setuid helper (only used when unprivileged user namespaces are disabled)
   chmod 4755 "$pkgdir/opt/$pkgname/chrome-sandbox" 2>/dev/null || true
   install -Dm644 "$srcdir/e7.desktop" "$pkgdir/usr/share/applications/e7.desktop"

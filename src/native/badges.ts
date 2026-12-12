@@ -17,7 +17,7 @@ export async function setBadgeCount(count: number) {
       const iconIndex = Math.min(count, 10);
 
       if (!nativeIcons[iconIndex]) {
-        // Shipped into the asar under .vite/build/badges by the stoat:copy-badges plugin
+        // Shipped into the asar under .vite/build/badges by the e7:copy-badges plugin
         const iconPath = path.join(
           app.getAppPath(),
           ".vite/build/badges",

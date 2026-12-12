@@ -55,7 +55,7 @@ const makers: ForgeConfig["makers"] = [
         "512x512": `${ASSET_DIR}/hicolor/512x512.png`,
       } as unknown,
       categories: ["Network"],
-      // open stoat:// links
+      // open e7:// links
       mimeType: ["x-scheme-handler/e7"],
       modules: [
         // use the latest zypak -- Electron sandboxing for Flatpak
@@ -112,6 +112,8 @@ const config: ForgeConfig = {
       process.platform === "darwin"
         ? `${ASSET_DIR}/icon.icon`
         : `${ASSET_DIR}/icon`,
+    // e7: ship our licence text next to the app (AGPL §6) → resources/LICENSE
+    extraResource: ["LICENSE"],
     // extraResource: [
     //   // include all the asset files
     //   ...globSync(ASSET_DIR + "/**/*"),
@@ -183,7 +185,9 @@ const config: ForgeConfig = {
     // makes `electron-forge publish` fail fast instead of pushing to stoatchat/for-desktop.
     new PublisherGithub({
       repository: (() => {
-        const [owner, name] = (process.env.E7_UPDATE_REPO ?? "e7-placeholder/desktop").split("/");
+        const [owner, name] = (
+          process.env.E7_UPDATE_REPO ?? "e7-placeholder/desktop"
+        ).split("/");
         return { owner, name };
       })(),
     }),

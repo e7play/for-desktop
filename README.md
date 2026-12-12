@@ -1,3 +1,5 @@
+> **e7 fork of [stoatchat/for-desktop](https://github.com/stoatchat/for-desktop).** Our changes live on the `e7` branch (`src/e7/brand.ts`, `src/native/rooms.ts` for the mesh sidecar, small hooks elsewhere). Source: <https://github.com/e7play/for-desktop> · Powered by Stoat · AGPL-3.0 · Third-party build, not affiliated with the Stoat team. Upstream README follows.
+
 <div align="center">
 <h1>
   Stoat for Desktop

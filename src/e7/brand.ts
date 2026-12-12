@@ -6,11 +6,12 @@
  * ("Powered by Stoat", licence, source links) intact wherever the app shows
  * its own name; see docs/decoupling.md §2 in the outer e7 repository.
  *
- * Everything here is compile-time constant except the source link, which the
- * operator points at the published fork with E7_SOURCE_URL (AGPL §13: users
- * interacting with a modified version over a network must be offered the
- * corresponding source; the desktop About surface and the web client's
- * settings page both read this value).
+ * Everything here is compile-time constant except the source link, which is
+ * baked in at build time (E7_SOURCE_URL → vite.main.config.ts; GitHub Actions
+ * sets it to this fork at the built commit) and can be overridden at runtime
+ * with the same variable (AGPL §13: users interacting with a modified version
+ * over a network must be offered the corresponding source; the desktop About
+ * surface and the web client's settings page both read this value).
  */
 
 /** Name shown in the tray, in the autostart entry and as the desktop name. */
@@ -26,12 +27,14 @@ export const ATTRIBUTION = "Powered by Stoat";
 export const UPSTREAM_SOURCE_URL = "https://github.com/stoatchat/for-desktop";
 
 /**
- * Source of the build the user is running. Unset → the upstream source, so
- * the link never dangles; operators who ship binaries must set E7_SOURCE_URL
- * to the fork at the commit the build was made from.
+ * Source of the build the user is running: the runtime E7_SOURCE_URL, else the value
+ * baked in at build time (vite.main.config.ts; GitHub Actions bakes this fork at the
+ * built commit), else the upstream source so the link never dangles. Operators who
+ * ship binaries without either must be aware that AGPL §13 asks for *our* corresponding
+ * source, i.e. the fork at the commit the build was made from.
  */
 export const SOURCE_URL = httpsUrl(
-  process.env.E7_SOURCE_URL,
+  process.env.E7_SOURCE_URL || __E7_SOURCE_URL__,
   UPSTREAM_SOURCE_URL,
 );
 

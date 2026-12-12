@@ -13,6 +13,8 @@ name: e7 desktop
 #   E7_WEB_URL       repository variable E7_WEB_URL = the public instance URL (https://chat.example.com).
 #                    Unset → "" → the packaged app falls back to the runtime env var / http://localhost:18080.
 #   E7_UPDATE_REPO   always this repository (owner/repo) — the in-app updater's release channel.
+#   E7_SOURCE_URL    repository variable E7_SOURCE_URL, else https://github.com/<owner>/<repo>/tree/<sha> — the
+#                    "Source Code" link in the tray About menu (AGPL §13: the corresponding source of this build).
 #
 # Auto-update needs plain-SemVer release tags: update.electronjs.org ignores every release whose tag is not
 # vX.Y.Z. Tag desktop releases v1.7.0; e7-v1.7.0 builds the same files but is only good for manual download.
@@ -34,6 +36,7 @@ env:
   CI: "true"
   E7_WEB_URL: ${{ vars.E7_WEB_URL }}
   E7_UPDATE_REPO: ${{ github.repository }}
+  E7_SOURCE_URL: ${{ vars.E7_SOURCE_URL || format('https://github.com/{0}/tree/{1}', github.repository, github.sha) }}
 
 jobs:
   build:
@@ -104,6 +107,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Build (${{ matrix.targets }})
+        shell: bash
         env:
           npm_config_arch: ${{ matrix.arch }}
         run: |
@@ -147,11 +151,14 @@ jobs:
           '
           node -e '
             const src = require("fs").readFileSync("main.js", "utf8");
-            if (/__E7_DEFAULT_WEB_URL__|__E7_UPDATE_REPO__/.test(src)) { console.error("vite define not applied"); process.exit(1); }
+            if (/__E7_DEFAULT_WEB_URL__|__E7_UPDATE_REPO__|__E7_SOURCE_URL__/.test(src)) { console.error("vite define not applied"); process.exit(1); }
             const web = src.match(/process\.env\.E7_WEB_URL\s*\?\?\s*([A-Za-z_$][\w$]*)/);
             const url = web && src.match(new RegExp("(?:const|let|var)\\s*" + web[1] + "\\s*=\\s*(\"[^\"]*\")"));
             console.log("E7_WEB_URL baked in:", url ? url[1] : "(define missing)");
             console.log("E7_UPDATE_REPO baked in:", (src.match(/process\.env\.E7_UPDATE_REPO\s*\?\?\s*("[^"]*"|void 0)/) || [])[1]);
+            const source = src.match(/process\.env\.E7_SOURCE_URL\s*\|\|\s*("[^"]*")/);
+            console.log("E7_SOURCE_URL baked in:", source ? source[1] : "(define missing)");
+            if (!source || (process.env.E7_SOURCE_URL && !src.includes(process.env.E7_SOURCE_URL))) { console.error("E7_SOURCE_URL is not baked in"); process.exit(1); }
             if (process.env.E7_WEB_URL && !src.includes(process.env.E7_WEB_URL)) { console.error("E7_WEB_URL from the repository variable is not baked in"); process.exit(1); }
             if (!url) process.exit(1);
           '

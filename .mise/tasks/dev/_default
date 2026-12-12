@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-#MISE description="Run the desktop app in dev mode (auto-detects a local for-web dev server)"
+#MISE description="Run the desktop app in dev mode (auto-detects a local for-web dev server; otherwise the app's own default instance)"
 #USAGE arg "[server]" help="App server: auto (default, local for-web dev server if running, else production), dev, or prod" {
 #USAGE choices "auto" "dev" "prod"
 #USAGE }
 set -euo pipefail
 
-# where the for-web dev server (and production) are expected to be
-DEV_URL="${STOAT_WEB_URL:-http://localhost:5173}"
-PROD_URL="https://stoat.chat/app"
+# the local for-web dev server; "prod" leaves the instance to the app itself
+# (E7_WEB_URL, else the baked-in default, else http://localhost:18080 — see src/native/window.ts)
+DEV_URL="${E7_DEV_SERVER_URL:-http://localhost:5173}"
 
 run() {
   exec pnpm exec electron-forge start -- --no-sandbox "$@"
@@ -19,7 +19,7 @@ case "${usage_server:-auto}" in
     run --force-server="$DEV_URL"
     ;;
   prod)
-    echo "→ pointing at production: $PROD_URL"
+    echo "→ using the app's default instance (E7_WEB_URL / baked-in default / http://localhost:18080)"
     run
     ;;
   auto)
@@ -27,7 +27,7 @@ case "${usage_server:-auto}" in
       echo "→ for-web dev server detected at $DEV_URL (force production with: mise dev prod)"
       run --force-server="$DEV_URL"
     else
-      echo "→ no for-web dev server at $DEV_URL, using production: $PROD_URL"
+      echo "→ no for-web dev server at $DEV_URL, using the app's default instance"
       run
     fi
     ;;
