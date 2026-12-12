@@ -34,7 +34,8 @@ export const UPSTREAM_SOURCE_URL = "https://github.com/stoatchat/for-desktop";
  * source, i.e. the fork at the commit the build was made from.
  */
 export const SOURCE_URL = httpsUrl(
-  process.env.E7_SOURCE_URL || __E7_SOURCE_URL__,
+  process.env.E7_SOURCE_URL ||
+    (typeof __E7_SOURCE_URL__ !== "undefined" ? __E7_SOURCE_URL__ : ""),
   UPSTREAM_SOURCE_URL,
 );
 
